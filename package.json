@@ -26,6 +26,7 @@
     "lint": "npm run lint --prefix client && npm run lint:server",
     "lint:server": "node --check server.js && find server config scripts -name '*.js' -type f -exec node --check {} +",
     "seed:portfolio": "node scripts/seed-portfolio.js",
+    "seed:profile": "node scripts/seed-profile.js",
     "seed:admin": "node scripts/seed-admin.js",
     "test:api": "node scripts/test-api.js",
     "coverage:server": "c8 --all --include 'server.js' --include 'server/**/*.js' --include 'config/**/*.js' --check-coverage --lines 90 --branches 90 --reporter=text --reporter=html --reporter=json-summary --reports-dir coverage/server node scripts/coverage-server.js",

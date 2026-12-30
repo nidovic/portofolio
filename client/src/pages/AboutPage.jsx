@@ -1,13 +1,16 @@
-import { ArrowDownToLine, ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import PageIntro from '@/components/PageIntro.jsx'
+import ProfileImage from '@/components/ProfileImage.jsx'
+import ResumeDownload from '@/components/ResumeDownload.jsx'
 import { ROUTES } from '@/constants/routes.js'
-import { EXPERIENCE, PROFILE, SKILLS } from '@/constants/profile.js'
 import { localizedText } from '@/lib/localized.js'
+import { usePortfolioData } from '@/contexts/usePortfolioData.js'
 
 function AboutPage() {
   const { t, i18n } = useTranslation()
+  const { profile: PROFILE, skills: SKILLS, experiences } = usePortfolioData()
   const language = i18n.resolvedLanguage
 
   return (
@@ -15,17 +18,13 @@ function AboutPage() {
       <PageIntro eyebrow={localizedText(PROFILE.title, language)} title={PROFILE.fullName} description={localizedText(PROFILE.summary, language)} />
       <section className="about-layout">
         <div className="about-photo-wrap">
-          <img src={PROFILE.avatarUrl} alt={`${PROFILE.fullName} — ${localizedText(PROFILE.title, language)}`} />
+          <ProfileImage remoteUrl={PROFILE.avatarUrl} alt={`${PROFILE.fullName} — ${localizedText(PROFILE.title, language)}`} />
           <span className="photo-caption">{localizedText(PROFILE.location, language)}</span>
         </div>
         <div className="about-copy">
           <p className="about-lead">{localizedText(PROFILE.about, language)}</p>
-          <p>{localizedText(EXPERIENCE[0].summary, language)}</p>
-          <a className="resume-link" href={PROFILE.resumePath} download>
-            <span className="resume-icon"><ArrowDownToLine size={18} /></span>
-            <span>{t('about.resume')}<small>PDF · 1 page</small></span>
-            <ArrowUpRight className="resume-arrow" size={18} />
-          </a>
+          {experiences[0] && <p>{localizedText(experiences[0].summary, language)}</p>}
+          <ResumeDownload />
         </div>
       </section>
       <section className="about-extras">

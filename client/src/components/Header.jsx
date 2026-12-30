@@ -4,8 +4,8 @@ import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n.js'
 import { ROUTES } from '@/constants/routes.js'
-import { PROFILE } from '@/constants/profile.js'
 import { useAuth } from '@/contexts/useAuth.js'
+import { usePortfolioData } from '@/contexts/usePortfolioData.js'
 
 const navigation = [
   ['home', ROUTES.home],
@@ -20,6 +20,7 @@ function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [signOutError, setSignOutError] = useState('')
   const { isAuthenticated, signOut } = useAuth()
+  const { profile: PROFILE } = usePortfolioData()
   const navigate = useNavigate()
   const currentLanguage = i18n.resolvedLanguage?.split('-')[0] ?? 'en'
 
@@ -83,9 +84,7 @@ function Header() {
                 <NavLink className={({ isActive }) => `nav-link${isActive ? ' is-active' : ''}`} to={ROUTES.admin} onClick={() => setMenuOpen(false)}>{t('nav.admin')}</NavLink>
                 <button className="nav-action" type="button" onClick={handleSignOut}>{t('auth.signoutAction')}</button>
               </>
-            ) : (
-              <NavLink className={({ isActive }) => `nav-link${isActive ? ' is-active' : ''}`} to={ROUTES.signIn} onClick={() => setMenuOpen(false)}>{t('auth.signinAction')}</NavLink>
-            )}
+            ) : null}
             <div className="language-switch" role="group" aria-label={t('nav.language')}>
               {['en', 'fr'].map((language) => (
                 <button

@@ -4,9 +4,10 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import PageIntro from '@/components/PageIntro.jsx'
 import { ROUTES } from '@/constants/routes.js'
-import { EDUCATION, EXPERIENCE } from '@/constants/profile.js'
+import { EDUCATION } from '@/constants/profile.js'
 import { localizedText } from '@/lib/localized.js'
 import { listPortfolioQualifications } from '@/repositories/qualificationRepository.js'
+import { usePortfolioData } from '@/contexts/usePortfolioData.js'
 
 const entryIcons = { degree: GraduationCap, certificate: Medal, work: BriefcaseBusiness }
 
@@ -34,6 +35,7 @@ function TimelineEntry({ entry, type, language }) {
 function EducationPage() {
   const { t, i18n } = useTranslation()
   const language = i18n.resolvedLanguage
+  const { experiences } = usePortfolioData()
   const [qualifications, setQualifications] = useState(EDUCATION)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -76,7 +78,7 @@ function EducationPage() {
       <section className="timeline-section timeline-section--work">
         <h2>{t('education.experienceLabel')}</h2>
         <div className="timeline-list">
-          {EXPERIENCE.map((entry) => <TimelineEntry key={entry.employer} entry={entry} type="work" language={language} />)}
+          {experiences.map((entry) => <TimelineEntry key={entry.id || entry.employer} entry={entry} type="work" language={language} />)}
         </div>
       </section>
       <p className="learning-note">{t('education.note')}</p>

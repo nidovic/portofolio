@@ -11,6 +11,7 @@ const createRules = [
   body('endDate').optional().isString(),
   body('completionDate').optional({ values: 'falsy' }).trim().isLength({ min: 2, max: 80 }),
   body('description').trim().isLength({ min: 3, max: 3000 }),
+  body('sortOrder').optional().isInt({ min: 0 }).toInt(),
 ]
 const updateRules = [
   body('title').optional().trim().isLength({ min: 2, max: 180 }),
@@ -18,6 +19,7 @@ const updateRules = [
   body('endDate').optional().isString(),
   body('completionDate').optional({ values: 'falsy' }).trim().isLength({ min: 2, max: 80 }),
   body('description').optional().trim().isLength({ min: 3, max: 3000 }),
+  body('sortOrder').optional().isInt({ min: 0 }).toInt(),
 ]
 const idRule = param('id').isMongoId()
 

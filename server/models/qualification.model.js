@@ -11,6 +11,7 @@ const qualificationSchema = new mongoose.Schema({
   institution: { type: String, trim: true, maxlength: 240, default: '' },
   location: { type: String, trim: true, maxlength: 160, default: '' },
   locationFr: { type: String, trim: true, maxlength: 160, default: '' },
+  sortOrder: { type: Number, min: 0, default: 1000, validate: Number.isInteger },
 }, { timestamps: true })
 
 addDateRange(qualificationSchema)

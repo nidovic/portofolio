@@ -1,10 +1,10 @@
 import 'dotenv/config'
 import mongoose from 'mongoose'
 import { EDUCATION, PROJECTS } from '../client/src/constants/profile.js'
-import config from '../config/config.js'
 import { connectDatabase } from '../server/db/connect.js'
 import Project from '../server/models/project.model.js'
 import Qualification from '../server/models/qualification.model.js'
+import { seedProfileAndSkills } from './seed-profile-data.js'
 
 async function seedPortfolio() {
   await connectDatabase()
@@ -13,6 +13,12 @@ async function seedPortfolio() {
     await Project.updateOne(
       { slug: project.id },
       {
+        $setOnInsert: {
+          challenge: project.challenge?.en || '',
+          challengeFr: project.challenge?.fr || '',
+          approach: project.approach?.en || '',
+          approachFr: project.approach?.fr || '',
+        },
         $set: {
           slug: project.id,
           title: project.name,
@@ -38,11 +44,12 @@ async function seedPortfolio() {
   }
 
   for (const [index, qualification] of EDUCATION.entries()) {
+    const slug = qualification.slug || `qualification-${index + 1}`
     await Qualification.updateOne(
-      { slug: `qualification-${index + 1}` },
+      { slug },
       {
         $set: {
-          slug: `qualification-${index + 1}`,
+          slug,
           title: qualification.title.en,
           titleFr: qualification.title.fr,
           completionDate: qualification.period.en,
@@ -57,6 +64,7 @@ async function seedPortfolio() {
     )
   }
 
+  await seedProfileAndSkills()
   console.info(`Portfolio seed complete: ${PROJECTS.length} projects and ${EDUCATION.length} qualifications upserted.`)
 }
 

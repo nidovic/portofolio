@@ -45,18 +45,20 @@ Paste the generated value into `JWT_SECRET` in `.env`. Set a private `ADMIN_PASS
 
 Create a database user in Atlas and allow your current development IP in Network Access. Copy the Drivers connection string into the local `.env` as `MONGODB_URI`, replacing its username and password and selecting the `Portfolio` database. The credentials previously pasted in chat should be rotated before use. Do not share the new URI, place it in screenshots, or commit `.env`.
 
-Seed the profile projects/qualification and create the administrator account:
+Seed the projects, qualifications, profile, and skills, then create the administrator account:
 
 ```sh
 npm run seed:portfolio
 npm run seed:admin
 ```
 
-The portfolio seed uses upserts by slug and does not clear existing collections. Start both applications together:
+The portfolio seed uses upserts by slug and does not clear existing collections. It initializes the singleton profile, skills and experiences from the checked-in fallback data, but does not overwrite existing edits to them. Start both applications together:
 
 ```sh
 npm run dev
 ```
+
+Run `npm run seed:profile` to initialize only the profile, skills and experiences without updating project or qualification records.
 
 - Client: `http://localhost:5173`
 - The Vite client is also allowed at `http://127.0.0.1:5173`; if using another client origin, add it to the comma-separated `CLIENT_ORIGIN` value in `.env` and restart the API.
@@ -72,12 +74,19 @@ All resource routes use `/api` and return JSON errors with appropriate status co
 | Contacts | `GET/POST /api/contacts`, `GET/PUT/DELETE /api/contacts/:id` | Create is public; reads require a JWT; mutations require admin JWT |
 | Projects | `GET/POST /api/projects`, `GET/PUT/DELETE /api/projects/:id` | Reads are public; mutations require admin JWT |
 | Qualifications | `GET/POST /api/qualifications`, `GET/PUT/DELETE /api/qualifications/:id` | Reads are public; mutations require admin JWT |
+| Portfolio profile | `GET /api/profile`, `PUT /api/profile` | Public read; admin JWT required to update the singleton profile |
+| Work experiences | `GET/POST /api/experiences`, `PUT/DELETE /api/experiences/:id` | Public read; admin JWT required for changes |
+| Skills | `GET /api/skills`, `POST /api/skills`, `PUT/DELETE /api/skills/:id` | Public read; admin JWT required for changes |
 | Users | `GET/POST /api/users`, `GET/PUT/DELETE /api/users/:id` | Admin JWT required |
 | Authentication | `POST /api/auth/signup`, `/api/auth/signin`, `/api/auth/signout` | Sign-out requires JWT |
 
 Send protected requests with `Authorization: Bearer <access-token>`. Public sign-up always creates the `user` role; role assignment is only available through admin-protected user CRUD. Passwords are bcrypt-hashed and omitted from responses. Access tokens expire according to `JWT_EXPIRES_IN`; sign-out is stateless, so clients must discard their token.
 
 ## Frontend integration
+
+The public profile, skills and experiences are loaded at runtime from the API, with checked-in fallbacks for display when the API cannot be reached. Administrators can manage them from the dashboard. Each résumé download fetches the latest profile, experiences, projects, skills and qualifications and generates a PDF with clickable links; errors are displayed if the API is unavailable. The PDF is in English. For a local file generated from the same API, run `npm run resume --prefix client`; set `VITE_API_BASE_URL` and optionally `PORTFOLIO_URL` when needed.
+
+To use a local profile picture on the home and About pages, place a JPEG named `profile.jpg` in `client/public/` before building. If it is absent or fails to load, the profile image URL configured in the dashboard is used instead.
 
 The React client routes every API request through the resource repositories under `client/src/repositories/`: authentication, contacts, projects, and qualifications. The shared `apiClient.js` handles JSON requests and Bearer tokens. The dashboard (`/dashboard`) requires sign-in; regular users can read contact submissions, projects, and qualifications, while only admins can create, edit, or delete records. Contact submissions remain public.
 
@@ -92,6 +101,10 @@ Signing out immediately clears the local session and opens `/sign-in`. The API s
 Administrators can view registered users in the dashboard and, after confirmation, promote a user or remove another administrator's access. An administrator cannot remove their own administrator access. The API checks the current database role on every request, so role changes take effect immediately for authorization; the dashboard refreshes its role on load and when the window regains focus. User management is available only to administrators, and password hashes are never returned by the user API.
 
 Project and qualification forms use a required start date for new records and an optional end date. Dates are stored as calendar-date strings (`YYYY-MM-DD`); an empty end date means it is not specified, not necessarily that the work is still in progress. The API validates both dates and their order. Existing `completionDate` values remain readable and are not automatically converted: they can contain an imprecise year or range. Editing an old record preserves that value; entering a start date switches the displayed period to the new fields.
+
+Projects, qualifications, experiences, and skills have an editable non-negative integer display order. Smaller values appear first; missing project and qualification values count as 1000, so a lower value prioritizes an item without changing existing records. Equal project or qualification values retain newest-first ordering, while equal skills are ordered by name. Skill categories appear in the order of their first skill. The home page shows the first two projects and first three skill categories using these orders.
+
+Project records can also include bilingual challenge and approach fields alongside role, outcome, and links. These fields are editable in the dashboard and are displayed when present. The home page links to GitHub from the profile and to Spreeloop Place when its project record includes the `placeWeb` link.
 
 ## Seed and API tests
 

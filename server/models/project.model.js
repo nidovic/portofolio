@@ -11,6 +11,10 @@ const projectSchema = new mongoose.Schema({
   categoryFr: { type: String, trim: true, maxlength: 160, default: '' },
   role: { type: String, trim: true, maxlength: 240, default: '' },
   roleFr: { type: String, trim: true, maxlength: 240, default: '' },
+  challenge: { type: String, trim: true, maxlength: 2000, default: '' },
+  challengeFr: { type: String, trim: true, maxlength: 2000, default: '' },
+  approach: { type: String, trim: true, maxlength: 2000, default: '' },
+  approachFr: { type: String, trim: true, maxlength: 2000, default: '' },
   outcome: { type: String, trim: true, maxlength: 2000, default: '' },
   outcomeFr: { type: String, trim: true, maxlength: 2000, default: '' },
   stack: [{ type: String, trim: true, maxlength: 80 }],
@@ -18,6 +22,7 @@ const projectSchema = new mongoose.Schema({
   imageAlt: { type: String, trim: true, maxlength: 240, default: '' },
   imageAltFr: { type: String, trim: true, maxlength: 240, default: '' },
   imageKind: { type: String, enum: ['photo', 'logo'], default: 'photo' },
+  sortOrder: { type: Number, min: 0, default: 1000, validate: Number.isInteger },
   links: [{ type: { type: String, required: true }, url: { type: String, required: true } }],
   sourceUrl: { type: String, trim: true, maxlength: 2048, default: '' },
 }, { timestamps: true })

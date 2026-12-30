@@ -21,7 +21,7 @@ npm run build
 npm run resume
 ```
 
-`npm run resume` reproducibly generates the two-page résumé at `public/lodovic-feutse-nziko-resume.pdf` from the shared profile data in `src/constants/profile.js`.
+`npm run resume` generates `public/lodovic-feutse-nziko-resume.pdf` from the running API. Set `VITE_API_BASE_URL` to use another API and `PORTFOLIO_URL` to include a portfolio link. The website itself generates a fresh PDF when the visitor clicks download.
 
 ## Structure
 

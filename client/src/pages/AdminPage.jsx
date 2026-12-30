@@ -13,29 +13,41 @@ import {
   createQualification, deleteQualification, listQualifications, updateQualification,
 } from '@/repositories/qualificationRepository.js'
 import { listUsers, updateUserRole } from '@/repositories/userRepository.js'
+import { createExperience, deleteExperience, listExperiences, updateExperience } from '@/repositories/experienceRepository.js'
+import {
+  createSkill, deleteSkill, listSkills, updatePortfolioProfile, updateSkill,
+} from '@/repositories/portfolioRepository.js'
+import { usePortfolioData } from '@/contexts/usePortfolioData.js'
 
 const resourceFields = {
   contacts: ['firstName', 'lastName', 'email', 'phone', 'message'],
-  projects: ['slug', 'title', 'startDate', 'endDate', 'description', 'descriptionFr', 'category', 'categoryFr', 'role', 'roleFr', 'outcome', 'outcomeFr', 'stack', 'image', 'imageAlt', 'imageAltFr', 'imageKind', 'links'],
-  qualifications: ['slug', 'title', 'titleFr', 'startDate', 'endDate', 'description', 'descriptionFr', 'institution', 'location', 'locationFr'],
+  projects: ['slug', 'title', 'sortOrder', 'startDate', 'endDate', 'description', 'descriptionFr', 'category', 'categoryFr', 'role', 'roleFr', 'challenge', 'challengeFr', 'approach', 'approachFr', 'outcome', 'outcomeFr', 'stack', 'image', 'imageAlt', 'imageAltFr', 'imageKind', 'links'],
+  qualifications: ['slug', 'title', 'titleFr', 'sortOrder', 'startDate', 'endDate', 'description', 'descriptionFr', 'institution', 'location', 'locationFr'],
+  experiences: ['slug', 'title', 'titleFr', 'employer', 'sortOrder', 'startDate', 'endDate', 'description', 'descriptionFr', 'location', 'locationFr', 'highlights', 'highlightsFr'],
 }
 
 const requiredFields = {
   contacts: ['firstName', 'lastName', 'email', 'phone', 'message'],
   projects: ['slug', 'title', 'startDate', 'description'],
   qualifications: ['slug', 'title', 'startDate', 'description'],
+  experiences: ['slug', 'title', 'employer', 'startDate', 'description'],
 }
 
-const projectLinkTypes = ['caseStudy', 'partnerPortal', 'courierPortal', 'liveProduct', 'github']
+const projectLinkTypes = [
+  'caseStudy', 'partnerPortal', 'courierPortal', 'liveProduct', 'github', 'android', 'databaseCode', 'orangeMoneyCode', 'mtnMomoCode',
+  'placeIos', 'placeAndroid', 'placeWeb', 'courierIos', 'courierAndroid', 'courierWeb',
+  'partnerIos', 'partnerAndroid', 'partnerWeb',
+]
 
 const api = {
   contacts: { list: listContacts, create: createContactRecord, update: updateContact, remove: deleteContact },
   projects: { list: listProjects, create: createProject, update: updateProject, remove: deleteProject },
   qualifications: { list: listQualifications, create: createQualification, update: updateQualification, remove: deleteQualification },
+  experiences: { list: listExperiences, create: createExperience, update: updateExperience, remove: deleteExperience },
 }
 
 function emptyValues(resource) {
-  return Object.fromEntries(resourceFields[resource].map((field) => [field, field === 'links' ? [] : '']))
+  return Object.fromEntries(resourceFields[resource].map((field) => [field, field === 'links' ? [] : field === 'sortOrder' ? 1000 : '']))
 }
 
 function recordId(record) {
@@ -58,7 +70,7 @@ function RecordDetails({ resource, record }) {
         {period && <div><dt>{t('admin.period')}</dt><dd>{period}</dd></div>}
         {fields.map((field) => {
           const value = Array.isArray(record[field]) ? record[field].join(', ') : record[field]
-          return value ? <div key={field}><dt>{t(`admin.fields.${field}`)}</dt><dd>{value}</dd></div> : null
+          return value || field === 'sortOrder' ? <div key={field}><dt>{t(`admin.fields.${field}`)}</dt><dd>{value ?? 1000}</dd></div> : null
         })}
         {links.length > 0 && <div><dt>{t('admin.fields.links')}</dt><dd>
           <ul className="admin-record__links">
@@ -90,8 +102,9 @@ function ResourcePanel({ resource, token, canEdit, records, onChanged, setPageEr
     setLegacyPeriod(!record.startDate ? record.completionDate || '' : '')
     setValues(Object.fromEntries(resourceFields[resource].map((field) => {
       const value = record[field]
-      let fieldValue = value ?? ''
+      let fieldValue = value ?? (field === 'sortOrder' ? 1000 : '')
       if (field === 'stack' && Array.isArray(value)) fieldValue = value.join(', ')
+      if (['highlights', 'highlightsFr'].includes(field) && Array.isArray(value)) fieldValue = value.join('\n')
       if (field === 'links') {
         const links = Array.isArray(value) && value.length
           ? value
@@ -116,6 +129,10 @@ function ResourcePanel({ resource, token, canEdit, records, onChanged, setPageEr
     setSuccess('')
     const body = { ...values }
     try {
+      if (resource !== 'contacts') body.sortOrder = Number(body.sortOrder)
+      if (resource === 'experiences') {
+        for (const field of ['highlights', 'highlightsFr']) body[field] = String(body[field]).split('\n').map((item) => item.trim()).filter(Boolean)
+      }
       if (resource === 'projects') {
         body.stack = String(body.stack || '').split(',').map((item) => item.trim()).filter(Boolean)
         if (body.imageKind === '') delete body.imageKind
@@ -183,7 +200,7 @@ function ResourcePanel({ resource, token, canEdit, records, onChanged, setPageEr
           <h3>{t(editingId ? 'admin.editRecord' : 'admin.newRecord')}</h3>
           <div className="admin-form__grid">
             {resourceFields[resource].filter((field) => field !== 'links').map((field) => (
-              <label className={`form-field${field === 'description' || field === 'descriptionFr' || field === 'message' || field === 'outcome' || field === 'outcomeFr' ? ' admin-field--wide' : ''}`} key={field}>
+              <label className={`form-field${['description', 'descriptionFr', 'message', 'challenge', 'challengeFr', 'approach', 'approachFr', 'outcome', 'outcomeFr', 'highlights', 'highlightsFr'].includes(field) ? ' admin-field--wide' : ''}`} key={field}>
                 <span>{t(`admin.fields.${field}`)}{requiredFields[resource].includes(field) && !(field === 'startDate' && editingId) ? ' *' : ''}</span>
                 {field === 'imageKind'
                   ? <select value={values[field]} onChange={(event) => setValues({ ...values, [field]: event.target.value })}>
@@ -191,12 +208,12 @@ function ResourcePanel({ resource, token, canEdit, records, onChanged, setPageEr
                     <option value="photo">photo</option>
                     <option value="logo">logo</option>
                   </select>
-                  : ['description', 'descriptionFr', 'message', 'outcome', 'outcomeFr'].includes(field)
+                  : ['description', 'descriptionFr', 'message', 'challenge', 'challengeFr', 'approach', 'approachFr', 'outcome', 'outcomeFr', 'highlights', 'highlightsFr'].includes(field)
                   ? <textarea rows={field === 'message' ? 4 : 3} required={requiredFields[resource].includes(field)} value={values[field]} onChange={(event) => setValues({ ...values, [field]: event.target.value })} />
                     : <input
-                  type={field === 'email' ? 'email' : ['startDate', 'endDate'].includes(field) ? 'date' : 'text'}
-                    required={requiredFields[resource].includes(field) && !(field === 'startDate' && editingId)}
-                    min={field === 'endDate' ? values.startDate || undefined : undefined}
+                  type={field === 'email' ? 'email' : field === 'sortOrder' ? 'number' : ['startDate', 'endDate'].includes(field) ? 'date' : 'text'}
+                    required={field === 'sortOrder' || (requiredFields[resource].includes(field) && !(field === 'startDate' && editingId))}
+                    min={field === 'sortOrder' ? 0 : field === 'endDate' ? values.startDate || undefined : undefined}
                     value={values[field]}
                     placeholder={field === 'stack' ? t('admin.stackHint') : ''}
                     onChange={(event) => setValues({ ...values, [field]: event.target.value })}
@@ -207,6 +224,7 @@ function ResourcePanel({ resource, token, canEdit, records, onChanged, setPageEr
                   </small>
                 )}
                 {field === 'endDate' && <small className="admin-field-hint">{t('admin.endDateHint')}</small>}
+                {field === 'sortOrder' && <small className="admin-field-hint">{t('admin.sortOrderHint')}</small>}
               </label>
             ))}
             {resource === 'projects' && (
@@ -252,6 +270,252 @@ function ResourcePanel({ resource, token, canEdit, records, onChanged, setPageEr
                 <button type="button" onClick={() => startEdit(record)}>{t('admin.edit')}</button>
                 <button type="button" onClick={() => remove(record)}>{t('admin.delete')}</button>
               </div>}
+            </li>
+          ))}
+        </ul>}
+    </section>
+  )
+}
+
+const profileFormFields = [
+  ['firstName', 'text', false], ['lastName', 'text', false], ['shortName', 'text', false], ['initials', 'text', false],
+  ['titleEn', 'text', false], ['profileTitleFr', 'text', false], ['locationEn', 'text', false], ['profileLocationFr', 'text', false],
+  ['phone', 'tel', false], ['email', 'email', false], ['githubUrl', 'url', false], ['avatarUrl', 'url', false],
+  ['yearsExperience', 'text', false], ['applicationCount', 'text', false],
+  ['summaryEn', 'textarea', true], ['summaryFr', 'textarea', true], ['aboutEn', 'textarea', true], ['aboutFr', 'textarea', true],
+  ['languagesEn', 'text', false], ['languagesFr', 'text', false],
+]
+
+function profileToForm(profile) {
+  return {
+    firstName: profile.firstName,
+    lastName: profile.lastName,
+    shortName: profile.shortName,
+    initials: profile.initials,
+    titleEn: profile.title.en,
+    profileTitleFr: profile.title.fr,
+    locationEn: profile.location.en,
+    profileLocationFr: profile.location.fr,
+    phone: profile.phone,
+    email: profile.email,
+    githubUrl: profile.githubUrl,
+    avatarUrl: profile.avatarUrl,
+    yearsExperience: profile.yearsExperience,
+    applicationCount: profile.applicationCount,
+    summaryEn: profile.summary.en,
+    summaryFr: profile.summary.fr,
+    aboutEn: profile.about.en,
+    aboutFr: profile.about.fr,
+    languagesEn: profile.languages.en.join(', '),
+    languagesFr: profile.languages.fr.join(', '),
+  }
+}
+
+function profileFormToRecord(values) {
+  return {
+    firstName: values.firstName,
+    lastName: values.lastName,
+    shortName: values.shortName,
+    initials: values.initials,
+    title: { en: values.titleEn, fr: values.profileTitleFr },
+    location: { en: values.locationEn, fr: values.profileLocationFr },
+    phone: values.phone,
+    email: values.email,
+    githubUrl: values.githubUrl,
+    avatarUrl: values.avatarUrl,
+    yearsExperience: values.yearsExperience,
+    applicationCount: values.applicationCount,
+    summary: { en: values.summaryEn, fr: values.summaryFr },
+    about: { en: values.aboutEn, fr: values.aboutFr },
+    languages: {
+      en: values.languagesEn.split(',').map((item) => item.trim()).filter(Boolean),
+      fr: values.languagesFr.split(',').map((item) => item.trim()).filter(Boolean),
+    },
+  }
+}
+
+function ProfilePanel({ token, setPageError, onSaved }) {
+  const { t } = useTranslation()
+  const { profile, refreshProfile } = usePortfolioData()
+  const [values, setValues] = useState(() => profileToForm(profile))
+  const [isSaving, setIsSaving] = useState(false)
+
+  async function submit(event) {
+    event.preventDefault()
+    setPageError('')
+    onSaved('')
+    setIsSaving(true)
+    try {
+      await updatePortfolioProfile(profileFormToRecord(values), token)
+      await refreshProfile()
+      onSaved(t('admin.saved'))
+    } catch (error) {
+      setPageError(error.message || t('admin.loadError'))
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  return (
+    <section className="admin-section">
+      <div className="admin-section__heading"><h2>{t('admin.resources.profile')}</h2></div>
+      <p>{t('admin.profileHelp')}</p>
+      <form className="admin-form" onSubmit={submit}>
+        <div className="admin-form__grid">
+          {profileFormFields.map(([field, type, wide]) => (
+            <label className={`form-field${wide ? ' admin-field--wide' : ''}`} key={field}>
+              <span>{t(`admin.fields.${field}`)}{['firstName', 'lastName', 'shortName', 'initials', 'email'].includes(field) ? ' *' : ''}</span>
+              {type === 'textarea'
+                ? <textarea required={['summaryEn', 'summaryFr'].includes(field)} rows="4" value={values[field]} onChange={(event) => setValues({ ...values, [field]: event.target.value })} />
+                : <input
+                  type={type}
+                  required={['firstName', 'lastName', 'shortName', 'initials', 'email'].includes(field)}
+                  value={values[field]}
+                  onChange={(event) => setValues({ ...values, [field]: event.target.value })}
+                />}
+            </label>
+          ))}
+        </div>
+        <div className="admin-form__actions">
+          <button className="action-button action-button--dark" type="submit" disabled={isSaving}>
+            {isSaving ? t('auth.submitting') : t('admin.update')}
+          </button>
+        </div>
+      </form>
+    </section>
+  )
+}
+
+const emptySkill = {
+  slug: '', name: '', categoryKey: '', categoryLabel: '', categoryLabelFr: '', sortOrder: 0,
+}
+
+const skillFields = ['slug', 'name', 'categoryKey', 'categoryLabel', 'categoryLabelFr', 'sortOrder']
+
+function SkillPanel({ token, setPageError }) {
+  const { t } = useTranslation()
+  const { refreshSkills } = usePortfolioData()
+  const [records, setRecords] = useState([])
+  const [values, setValues] = useState(emptySkill)
+  const [editingId, setEditingId] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [isSaving, setIsSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+
+  const loadSkills = useCallback(async () => {
+    const result = await listSkills()
+    setRecords(result)
+    return result
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    Promise.resolve()
+      .then(listSkills)
+      .then((result) => {
+        if (active) {
+          setRecords(result)
+          setError('')
+        }
+      })
+      .catch((requestError) => { if (active) setError(requestError.message || t('admin.loadError')) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [loadSkills, t])
+
+  function startEdit(skill) {
+    setEditingId(skill._id)
+    setValues(Object.fromEntries(skillFields.map((field) => [field, (field === 'categoryKey' ? skill.category : skill[field]) ?? ''])))
+    setSuccess('')
+  }
+
+  function cancelEdit() {
+    setEditingId(null)
+    setValues(emptySkill)
+  }
+
+  async function submit(event) {
+    event.preventDefault()
+    setIsSaving(true)
+    setPageError('')
+    setError('')
+    setSuccess('')
+    const body = { ...values, category: values.categoryKey, sortOrder: Number(values.sortOrder) }
+    delete body.categoryKey
+    try {
+      if (editingId) await updateSkill(editingId, body, token)
+      else await createSkill(body, token)
+      await Promise.all([loadSkills(), refreshSkills()])
+      setSuccess(t('admin.saved'))
+      cancelEdit()
+    } catch (requestError) {
+      setError(requestError.message || t('admin.loadError'))
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  async function remove(skill) {
+    if (!window.confirm(t('admin.confirmDelete'))) return
+    setError('')
+    setSuccess('')
+    try {
+      await deleteSkill(skill._id, token)
+      await Promise.all([loadSkills(), refreshSkills()])
+      setSuccess(t('admin.deleted'))
+    } catch (requestError) {
+      setError(requestError.message || t('admin.loadError'))
+    }
+  }
+
+  return (
+    <section className="admin-section">
+      <div className="admin-section__heading">
+        <h2>{t('admin.resources.skills')}</h2>
+        {!loading && !error && <span>{records.length}</span>}
+      </div>
+      <p>{t('admin.skillsHelp')}</p>
+      {error && <p className="field-error" role="alert">{error}</p>}
+      {loading && <p role="status">{t('admin.loading')}</p>}
+      <form className="admin-form" onSubmit={submit}>
+        <h3>{t(editingId ? 'admin.editRecord' : 'admin.newRecord')}</h3>
+        <div className="admin-form__grid">
+          {skillFields.map((field) => (
+            <label className="form-field" key={field}>
+              <span>{t(`admin.fields.${field}`)} *</span>
+              <input
+                type={field === 'sortOrder' ? 'number' : 'text'}
+                min={field === 'sortOrder' ? 0 : undefined}
+                required
+                value={values[field]}
+                onChange={(event) => setValues({ ...values, [field]: event.target.value })}
+              />
+              {field === 'sortOrder' && <small className="admin-field-hint">{t('admin.sortOrderHint')}</small>}
+            </label>
+          ))}
+        </div>
+        <div className="admin-form__actions">
+          <button className="action-button action-button--dark" type="submit" disabled={isSaving}>
+            {isSaving ? t('auth.submitting') : t(editingId ? 'admin.update' : 'admin.create')}
+          </button>
+          {editingId && <button className="action-button action-button--light" type="button" onClick={cancelEdit}>{t('admin.cancel')}</button>}
+        </div>
+      </form>
+      {success && <p className="admin-feedback" role="status">{success}</p>}
+      {records.length === 0 && !loading
+        ? <p className="admin-empty">{t('admin.empty')}</p>
+        : <ul className="admin-record-list">
+          {records.map((skill) => (
+            <li key={skill._id} className="admin-record">
+              <div className="admin-record__content">
+                <strong>{skill.name}</strong>
+                <p>{skill.categoryLabel} · {skill.categoryLabelFr} · {skill.category} · {t('admin.fields.sortOrder')}: {skill.sortOrder ?? 0}</p>
+              </div>
+              <div className="admin-record__actions">
+                <button type="button" onClick={() => startEdit(skill)}>{t('admin.edit')}</button>
+                <button type="button" onClick={() => remove(skill)}>{t('admin.delete')}</button>
+              </div>
             </li>
           ))}
         </ul>}
@@ -324,10 +588,12 @@ function UsersPanel({ token, currentUserId }) {
 function AdminPage() {
   const { t } = useTranslation()
   const { token, user, isAdmin, refreshUser } = useAuth()
-  const [records, setRecords] = useState({ contacts: [], projects: [], qualifications: [] })
+  const { profile, refreshExperiences } = usePortfolioData()
+  const [records, setRecords] = useState({ contacts: [], projects: [], qualifications: [], experiences: [] })
   const [loading, setLoading] = useState(true)
   const [ready, setReady] = useState(false)
   const [pageError, setPageError] = useState('')
+  const [profileSuccess, setProfileSuccess] = useState('')
   const [roleReady, setRoleReady] = useState(false)
   const [roleError, setRoleError] = useState('')
 
@@ -356,12 +622,13 @@ function AdminPage() {
   }, [refreshUser, t])
 
   const loadRecords = useCallback(async () => {
-    const [contacts, projects, qualifications] = await Promise.all([
+    const [contacts, projects, qualifications, experiences] = await Promise.all([
       listContacts(token),
       listProjects(),
       listQualifications(),
+      listExperiences(),
     ])
-    setRecords({ contacts, projects, qualifications })
+    setRecords({ contacts, projects, qualifications, experiences })
     setReady(true)
   }, [token])
 
@@ -393,10 +660,13 @@ function AdminPage() {
           token={token}
           canEdit={isAdmin}
           records={records[resource]}
-          onChanged={loadRecords}
+          onChanged={resource === 'experiences' ? async () => { await Promise.all([loadRecords(), refreshExperiences()]) } : loadRecords}
           setPageError={setPageError}
         />
       ))}
+      {roleReady && isAdmin && <ProfilePanel key={profile.updatedAt || profile.email} token={token} setPageError={setPageError} onSaved={setProfileSuccess} />}
+      {roleReady && isAdmin && profileSuccess && <p className="admin-feedback" role="status">{profileSuccess}</p>}
+      {roleReady && isAdmin && <SkillPanel token={token} setPageError={setPageError} />}
       {roleReady && isAdmin && <UsersPanel token={token} currentUserId={recordId(user)} />}
     </div>
   )

@@ -2,8 +2,8 @@ import { lazy, Suspense, useEffect } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { PROFILE } from '@/constants/profile.js'
 import { ROUTES } from '@/constants/routes.js'
+import { usePortfolioData } from '@/contexts/usePortfolioData.js'
 import Footer from '@/components/Footer.jsx'
 import Header from '@/components/Header.jsx'
 import HomePage from '@/pages/HomePage.jsx'
@@ -36,6 +36,7 @@ const pageRoutes = [
 function App() {
   const { pathname } = useLocation()
   const { t, i18n } = useTranslation()
+  const { profile } = usePortfolioData()
 
   useEffect(() => {
     const activePage = Object.entries(ROUTES).find(([, path]) => path === pathname)?.[0] ?? 'home'
@@ -46,10 +47,10 @@ function App() {
         : activePage === 'unauthorized' ? 'unauthorized.title' : `nav.${activePage}`
 
     // Keep browser metadata aligned with the visible route and selected language.
-    document.title = `${PROFILE.shortName} — ${t(titleKey)}`
+    document.title = `${profile.shortName} — ${t(titleKey)}`
     document.documentElement.lang = i18n.resolvedLanguage?.split('-')[0] ?? 'en'
     window.scrollTo({ top: 0, behavior: 'instant' })
-  }, [i18n.resolvedLanguage, pathname, t])
+  }, [i18n.resolvedLanguage, pathname, profile.shortName, t])
 
   return (
     <div className="site-shell">

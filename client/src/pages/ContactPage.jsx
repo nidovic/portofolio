@@ -2,11 +2,12 @@ import { ArrowUpRight, AtSign, MapPin, Phone } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import ContactForm from '@/components/ContactForm.jsx'
 import PageIntro from '@/components/PageIntro.jsx'
-import { PROFILE } from '@/constants/profile.js'
 import { localizedText } from '@/lib/localized.js'
+import { usePortfolioData } from '@/contexts/usePortfolioData.js'
 
 function ContactPage() {
   const { t, i18n } = useTranslation()
+  const { profile: PROFILE } = usePortfolioData()
   const language = i18n.resolvedLanguage
 
   return (

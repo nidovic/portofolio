@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { AuthProvider } from '@/contexts/AuthContext.jsx'
+import { PortfolioDataProvider } from '@/contexts/PortfolioDataContext.jsx'
 import i18n from '@/i18n.js'
 import App from './App.jsx'
 
@@ -37,6 +38,95 @@ afterEach(() => {
 })
 
 describe('portfolio navigation and public content', () => {
+  it.each(['/', '/about'])('uses a local profile picture on %s and falls back to the profile URL', async (path) => {
+    fetch.mockImplementation(async (url) => String(url).endsWith('/api/profile')
+      ? response({ avatarUrl: 'https://example.test/portrait.jpg' })
+      : response([]))
+    render(<MemoryRouter initialEntries={[path]}><AuthProvider><PortfolioDataProvider><App /></PortfolioDataProvider></AuthProvider></MemoryRouter>)
+    const image = await screen.findByRole('img', { name: /Lodovic Rothney Feutse Nziko/ })
+    expect(image.getAttribute('src')).toBe('/profile.jpg')
+    fireEvent.error(image)
+    await waitFor(() => expect(image.getAttribute('src')).toBe('https://example.test/portrait.jpg'))
+  })
+
+  it('presents the full-stack profile and provides a direct résumé download', () => {
+    openApp('/')
+    expect(screen.getByText('Full-stack software developer with more than five years of experience building responsive web interfaces, backend APIs, and cross-platform mobile products. My work includes React, TypeScript, Go, and Node.js, along with cloud infrastructure, payment integrations, offline-first systems, and automated delivery. I work in both English and French.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /download résumé/i })).toBeTruthy()
+  })
+
+  it('generates a résumé from fresh API data when requested', async () => {
+    const user = userEvent.setup()
+    const NativeURL = URL
+    vi.stubGlobal('URL', Object.assign(class extends NativeURL {}, {
+      createObjectURL: vi.fn(() => 'blob:resume'),
+      revokeObjectURL: vi.fn(),
+    }))
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    fetch.mockImplementation(async (url) => String(url).endsWith('/api/profile')
+      ? response({ firstName: 'Current', lastName: 'Profile', title: { en: 'Developer' }, summary: { en: 'Updated summary' } })
+      : response([]))
+    openApp('/')
+    await user.click(screen.getByRole('button', { name: /download résumé/i }))
+    await waitFor(() => expect(click).toHaveBeenCalled())
+    expect(URL.createObjectURL).toHaveBeenCalled()
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith('/api/experiences'))).toBe(true)
+  })
+
+  it('shows an error when the résumé cannot be generated from the API', async () => {
+    const user = userEvent.setup()
+    fetch.mockImplementation(async (url) => String(url).endsWith('/api/profile')
+      ? response({ error: 'Unavailable' }, 503)
+      : response([]))
+    openApp('/')
+    await user.click(screen.getByRole('button', { name: /download résumé/i }))
+    expect((await screen.findByRole('alert')).textContent).toContain('Could not generate the résumé')
+  })
+
+  it('previews database skills on the homepage and links to the full About page', async () => {
+    fetch.mockImplementation(async (url) => {
+      if (String(url).endsWith('/api/skills')) {
+        return response([
+          { category: 'frontend', categoryLabel: 'Front End', categoryLabelFr: 'Front-end', name: 'React', sortOrder: 1 },
+          { category: 'frontend', categoryLabel: 'Front End', categoryLabelFr: 'Front-end', name: 'TypeScript', sortOrder: 2 },
+          { category: 'backend', categoryLabel: 'Back End', categoryLabelFr: 'Back-end', name: 'Go', sortOrder: 3 },
+        ])
+      }
+      return response([])
+    })
+    openApp('/')
+    expect(await screen.findByRole('heading', { name: 'A few tools I work with' })).toBeTruthy()
+    expect(await screen.findByText('Front End')).toBeTruthy()
+    expect(screen.getByText('React')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'See all skills' }).getAttribute('href')).toBe('/about')
+  })
+
+  it('uses the first two projects returned by the API on the homepage', async () => {
+    fetch.mockImplementation(async (url) => {
+      if (String(url).endsWith('/api/projects')) {
+        return response([
+          { _id: 'p1', title: 'First priority', description: 'First project' },
+          { _id: 'p2', title: 'Second priority', description: 'Second project' },
+          { _id: 'p3', title: 'Third priority', description: 'Third project' },
+        ])
+      }
+      return response([])
+    })
+    openApp('/')
+    expect(await screen.findByRole('heading', { name: 'First priority' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Second priority' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Third priority' })).toBeNull()
+  })
+
+  it('links to GitHub and the configured Spreeloop demo on the homepage', async () => {
+    fetch.mockImplementation(async (url) => String(url).endsWith('/api/projects')
+      ? response([{ slug: 'spreeloop-apps', title: 'Spreeloop', description: 'Delivery', links: [{ type: 'placeWeb', url: 'https://example.test/demo' }] }])
+      : response([]))
+    openApp('/')
+    expect(screen.getByRole('link', { name: 'GitHub' }).getAttribute('href')).toBe('https://github.com/nidovic')
+    expect((await screen.findByRole('link', { name: 'Spreeloop Place demo' })).getAttribute('href')).toBe('https://example.test/demo')
+  })
+
   it('navigates to projects and reports an empty API result', async () => {
     const user = userEvent.setup()
     openApp('/')
@@ -50,6 +140,39 @@ describe('portfolio navigation and public content', () => {
     openApp('/projects')
     expect(await screen.findByRole('heading', { name: 'API project' })).toBeTruthy()
     expect(screen.getByRole('link', { name: /visit project/i }).getAttribute('href')).toBe('https://example.test')
+  })
+
+  it('shows localized case-study details and source links', async () => {
+    const user = userEvent.setup()
+    fetch.mockResolvedValue(response([{
+      _id: 'p1', title: 'Case study', description: 'Project',
+      challenge: 'Test reliably', challengeFr: 'Tester de façon fiable',
+      approach: 'Use a fake service', approachFr: 'Utiliser un service fake',
+      outcome: 'Apps released', outcomeFr: 'Applications publiées',
+      links: [{ type: 'databaseCode', url: 'https://example.test/code' }],
+    }]))
+    openApp('/projects')
+    expect(await screen.findByText('Test reliably')).toBeTruthy()
+    expect(screen.getByText('Use a fake service')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Database package · GitHub' }).getAttribute('href')).toBe('https://example.test/code')
+    await user.click(screen.getByRole('button', { name: 'FR' }))
+    expect(screen.getByText('Tester de façon fiable')).toBeTruthy()
+    expect(screen.getByText('Utiliser un service fake')).toBeTruthy()
+  })
+
+  it('displays distinct app links from the API without an empty project image', async () => {
+    fetch.mockResolvedValue(response([{
+      _id: 'p1', title: 'Spreeloop', description: 'Delivery apps',
+      links: [
+        { type: 'placeIos', url: 'https://example.test/place' },
+        { type: 'courierAndroid', url: 'https://example.test/courier' },
+      ],
+    }]))
+    openApp('/projects')
+    const project = (await screen.findByRole('heading', { name: 'Spreeloop' })).closest('article')
+    expect(within(project).getByRole('link', { name: 'Place · iOS' }).getAttribute('href')).toBe('https://example.test/place')
+    expect(within(project).getByRole('link', { name: 'Courier · Android' }).getAttribute('href')).toBe('https://example.test/courier')
+    expect(within(project).queryByRole('img')).toBeNull()
   })
 
   it('shows fallback content and a visible error when projects cannot load', async () => {
@@ -80,7 +203,7 @@ describe('portfolio navigation and public content', () => {
     const user = userEvent.setup()
     openApp('/')
     await user.click(screen.getByRole('link', { name: 'About' }))
-    expect(await screen.findByRole('link', { name: /Download résumé/ })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: /Download résumé/ })).toBeTruthy()
     await user.click(screen.getByRole('link', { name: 'Contact' }))
     expect(await screen.findByRole('button', { name: 'Send message' })).toBeTruthy()
   })
@@ -90,6 +213,8 @@ describe('portfolio navigation and public content', () => {
     openApp('/')
     await user.click(screen.getByRole('button', { name: 'FR' }))
     expect(screen.getByRole('link', { name: 'Accueil' })).toBeTruthy()
+    expect(screen.getByText('Du front-end aux API.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /télécharger le CV/i })).toBeTruthy()
     expect(document.documentElement.lang).toBe('fr')
     expect(localStorage.getItem('portfolio-language')).toBe('fr')
   })
@@ -97,6 +222,7 @@ describe('portfolio navigation and public content', () => {
   it('opens the mobile navigation and closes it on navigation', async () => {
     const user = userEvent.setup()
     openApp('/')
+    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull()
     const menu = screen.getByRole('button', { name: 'Open navigation' })
     await user.click(menu)
     expect(menu.getAttribute('aria-expanded')).toBe('true')
@@ -105,13 +231,101 @@ describe('portfolio navigation and public content', () => {
     expect(menu.getAttribute('aria-expanded')).toBe('false')
   })
 
-  it('redirects unauthenticated dashboard visitors to the sign-in prompt', async () => {
-    openApp('/dashboard')
-    expect(await screen.findByRole('heading', { name: 'Sign in to continue.' })).toBeTruthy()
+  it('redirects unauthenticated dashboard visitors to sign-in and returns after authentication', async () => {
+    const user = userEvent.setup()
+    fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/api/auth/signin')) return response({ token: 'test-token', user: userRecord })
+      if (url.endsWith('/api/auth/me')) return response(userRecord)
+      return response([])
+    })
+    openApp('/dashboard?tab=profile')
+    expect(await screen.findByRole('heading', { name: 'Sign in to your account.' })).toBeTruthy()
+    await user.type(screen.getByLabelText('Email address'), 'alex@example.test')
+    await user.type(screen.getByLabelText('Password'), 'password123')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByRole('heading', { name: 'Portfolio dashboard' })).toBeTruthy()
   })
 })
 
 describe('authentication and dashboard', () => {
+  it('lets an administrator edit experience achievements', async () => {
+    const user = userEvent.setup()
+    const experience = {
+      _id: 'exp-1', slug: 'developer', title: 'Developer', employer: 'Company',
+      description: 'Work summary', completionDate: '2021 - 2026', highlights: ['First achievement'], sortOrder: 1,
+    }
+    setSession(adminRecord)
+    fetch.mockImplementation(async (url, options = {}) => {
+      if (url.endsWith('/api/auth/me')) return response(adminRecord)
+      if (url.endsWith('/api/experiences/exp-1') && options.method === 'PUT') {
+        Object.assign(experience, JSON.parse(options.body))
+        return response(experience)
+      }
+      if (url.endsWith('/api/experiences')) return response([{ ...experience }])
+      return response([])
+    })
+    openApp('/dashboard')
+    const heading = await screen.findByRole('heading', { name: 'Work experience' })
+    const section = within(heading.closest('section'))
+    await section.findByText('Developer')
+    await user.click(section.getByRole('button', { name: 'Edit' }))
+    await user.clear(section.getByLabelText('Achievements (English, one per line)'))
+    await user.type(section.getByLabelText('Achievements (English, one per line)'), 'First{enter}Second')
+    await user.click(section.getByRole('button', { name: 'Save changes' }))
+    expect(await section.findByText('Record saved.')).toBeTruthy()
+    expect(experience.highlights).toEqual(['First', 'Second'])
+  })
+
+  it('lets an administrator update the profile and add a skill', async () => {
+    const user = userEvent.setup()
+    const skills = [{
+      _id: 'skill-1',
+      slug: 'react',
+      name: 'React',
+      category: 'frontend',
+      categoryLabel: 'Front End',
+      categoryLabelFr: 'Front-end',
+      sortOrder: 1,
+    }]
+    fetch.mockImplementation(async (url, options = {}) => {
+      const path = String(url)
+      const body = options.body ? JSON.parse(options.body) : {}
+      if (path.endsWith('/api/auth/me')) return response(adminRecord)
+      if (path.endsWith('/api/skills') && options.method === 'POST') {
+        const created = { _id: 'skill-2', ...body }
+        skills.push(created)
+        return response(created, 201)
+      }
+      if (path.endsWith('/api/skills')) return response(skills)
+      if (path.endsWith('/api/profile') && options.method === 'PUT') return response(body)
+      return response([])
+    })
+    setSession(adminRecord)
+    openApp('/dashboard')
+
+    const profileSection = (await screen.findByRole('heading', { name: 'Profile information' })).closest('section')
+    await user.clear(within(profileSection).getByLabelText(/First name/))
+    await user.type(within(profileSection).getByLabelText(/First name/), 'Lodovic Updated')
+    await user.click(within(profileSection).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/profile'),
+        expect.objectContaining({ method: 'PUT' }),
+      )
+    })
+
+    const skillsSection = (await screen.findByRole('heading', { name: 'Skills' })).closest('section')
+    await user.type(within(skillsSection).getByLabelText(/Slug/), 'typescript')
+    await user.type(within(skillsSection).getByLabelText(/Skill name/), 'TypeScript')
+    await user.type(within(skillsSection).getByLabelText(/Category key/), 'frontend')
+    await user.type(within(skillsSection).getByLabelText(/Category label \(English\)/), 'Front End')
+    await user.type(within(skillsSection).getByLabelText(/Category label \(French\)/), 'Front-end')
+    await user.clear(within(skillsSection).getByLabelText(/Display order/))
+    await user.type(within(skillsSection).getByLabelText(/Display order/), '2')
+    await user.click(within(skillsSection).getByRole('button', { name: 'Create' }))
+    expect(await within(skillsSection).findByText('TypeScript')).toBeTruthy()
+  })
+
   it('validates sign-up fields without sending a request', async () => {
     const user = userEvent.setup()
     openApp('/sign-up')
@@ -186,7 +400,7 @@ describe('authentication and dashboard', () => {
     sessionStorage.setItem('portfolio-access-token', 'test-token')
     sessionStorage.setItem('portfolio-user', '{invalid')
     openApp('/dashboard')
-    expect(await screen.findByRole('heading', { name: 'Sign in to continue.' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Sign in to your account.' })).toBeTruthy()
     expect(sessionStorage.getItem('portfolio-access-token')).toBeNull()
   })
 
@@ -273,7 +487,7 @@ describe('authentication and dashboard', () => {
       ? response({ error: 'Expired' }, 401)
       : response([]))
     openApp('/dashboard')
-    expect(await screen.findByRole('heading', { name: 'Sign in to continue.' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Sign in to your account.' })).toBeTruthy()
     expect(sessionStorage.getItem('portfolio-access-token')).toBeNull()
   })
 
@@ -351,6 +565,8 @@ describe('authentication and dashboard', () => {
     await section.findByText('Legacy project')
     await user.click(section.getByRole('button', { name: 'Edit' }))
     expect(section.getByText(/Previously saved period: 2021/)).toBeTruthy()
+    await user.clear(section.getByLabelText(/Display order/))
+    await user.type(section.getByLabelText(/Display order/), '3')
     fireEvent.change(section.getByLabelText(/Start date/), { target: { value: '2024-01-02' } })
     fireEvent.change(section.getByLabelText(/End date/), { target: { value: '2024-03-05' } })
     await user.click(section.getByRole('button', { name: 'Add a link' }))
@@ -366,6 +582,7 @@ describe('authentication and dashboard', () => {
       { type: 'github', url: 'https://github.com/example/project' },
     ])
     expect(project.startDate).toBe('2024-01-02')
+    expect(project.sortOrder).toBe(3)
   })
 
   it('does not delete a record when confirmation is cancelled and reports save errors', async () => {

@@ -14,6 +14,8 @@ export async function listPortfolioProjects() {
     category: { en: project.category || 'Project', fr: project.categoryFr || 'Projet' },
     description: { en: project.description, fr: project.descriptionFr || project.description },
     role: { en: project.role || '', fr: project.roleFr || project.role || '' },
+    challenge: { en: project.challenge || '', fr: project.challengeFr || project.challenge || '' },
+    approach: { en: project.approach || '', fr: project.approachFr || project.approach || '' },
     outcome: { en: project.outcome || '', fr: project.outcomeFr || project.outcome || '' },
     stack: project.stack || [],
     image: project.image || '',

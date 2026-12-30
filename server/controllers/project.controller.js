@@ -3,8 +3,8 @@ import Project from '../models/project.model.js'
 
 const writableFields = [
 	'slug', 'title', 'completionDate', 'startDate', 'endDate', 'description', 'descriptionFr', 'category', 'categoryFr',
-	'role', 'roleFr', 'outcome', 'outcomeFr', 'stack', 'image', 'imageAlt', 'imageAltFr',
-	'imageKind', 'links', 'sourceUrl',
+	'role', 'roleFr', 'challenge', 'challengeFr', 'approach', 'approachFr', 'outcome', 'outcomeFr', 'stack', 'image', 'imageAlt', 'imageAltFr',
+	'imageKind', 'links', 'sourceUrl', 'sortOrder',
 ]
 
 function pickProjectFields(body) {
@@ -14,7 +14,10 @@ function pickProjectFields(body) {
 }
 
 async function list(req, res) {
-	const projects = await Project.find().sort({ createdAt: -1 })
+	const projects = await Project.aggregate([
+		{ $set: { sortOrder: { $ifNull: ['$sortOrder', 1000] } } },
+		{ $sort: { sortOrder: 1, createdAt: -1, _id: -1 } },
+	])
 	return res.status(200).json(projects)
 }
 

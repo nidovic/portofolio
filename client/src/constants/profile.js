@@ -15,15 +15,15 @@ export const PROFILE = {
   },
   phone: '(613) 818-3315',
   phoneHref: 'tel:+16138183315',
-  email: 'lodovicfeutse@gmail.com',
+  email: 'ludovicfeutse@gmail.com',
   githubUrl: 'https://github.com/nidovic',
   avatarUrl: 'https://avatars.githubusercontent.com/u/25538310?v=4',
   resumePath: '/lodovic-feutse-nziko-resume.pdf',
   yearsExperience: '5+',
   applicationCount: '9',
   summary: {
-    en: 'Full-stack and mobile developer with five years of experience delivering cross-platform products, payment platforms, APIs, and offline-first systems. I work across Flutter and React interfaces, Go and Node.js services, cloud infrastructure, and automated delivery. Bilingual in English and French.',
-    fr: 'Développeur full-stack et mobile avec cinq ans d’expérience dans la livraison de produits multiplateformes, de plateformes de paiement, d’API et de systèmes offline-first. J’interviens avec Flutter et React côté interface, Go et Node.js côté services, ainsi qu’en infrastructure cloud et automatisation. Bilingue français-anglais.',
+    en: 'Full-stack software developer with more than five years of experience building responsive web interfaces, backend APIs, and cross-platform mobile products. My work includes React, TypeScript, Go, and Node.js, along with cloud infrastructure, payment integrations, offline-first systems, and automated delivery. I work in both English and French.',
+    fr: 'Développeur logiciel full-stack avec plus de cinq ans d’expérience dans la création d’interfaces web adaptatives, d’API backend et d’applications mobiles multiplateformes. Mon expérience couvre React, TypeScript, Go et Node.js, ainsi que l’infrastructure cloud, les intégrations de paiement, les systèmes offline-first et l’automatisation du déploiement. Je travaille en français et en anglais.',
   },
   about: {
     en: 'I build software for the conditions people actually work in: mobile networks that drop, payments that cross providers, and teams that need dependable tools. Over five years I have worked across mobile, web, backend, and delivery pipelines, from early architecture through production support.',
@@ -128,6 +128,20 @@ export const EDUCATION = [
       fr: 'Équivalence canadienne de baccalauréat évaluée par WES.',
     },
   },
+  {
+    slug: 'software engineer',
+    title: {
+      en: 'Software Engineering Technology - Artificial Intelligence',
+      fr: 'Software Engineering Technology - Artificial Intelligence',
+    },
+    institution: 'Centennial College',
+    location: { en: 'Toronto', fr: 'Toronto' },
+    period: { en: 'Sep 2026 — Apr 2027', fr: 'Sept. 2026 — avr. 2027' },
+    detail: {
+      en: 'Software engineering and artificial intelligence applications.',
+      fr: 'Génie logiciel et applications de l’intelligence artificielle.',
+    },
+  },
 ]
 
 export const SKILLS = [
@@ -208,6 +222,14 @@ export const PROJECTS = [
       fr: 'Un écosystème multiplateforme de commande et de livraison conçu pour les réseaux mobiles intermittents, le Mobile Money local et des utilisateurs francophones. J’ai conçu et supervisé neuf applications iOS, Android et web pour les clients, les commerçants et les coursiers.',
     },
     role: { en: 'Software Developer · Mobile, backend, cloud', fr: 'Développeur logiciel · Mobile, backend, cloud' },
+    challenge: {
+      en: 'Deliver updates across customer, restaurant, and courier apps while supporting separate test and production environments.',
+      fr: 'Livrer les mises à jour des applications clients, restaurants et coursiers tout en séparant les environnements de test et de production.',
+    },
+    approach: {
+      en: 'I used CI/CD and Fastlane to automate app-store deployment, and implemented fake and Firebase interfaces for testing and production.',
+      fr: 'J’ai utilisé la CI/CD et Fastlane pour automatiser le déploiement sur les stores, et implémenté des interfaces fake et Firebase pour les tests et la production.',
+    },
     outcome: {
       en: 'The production ecosystem launched in Douala with customer, merchant, and courier applications.',
       fr: 'L’écosystème est en production à Douala avec des applications pour les clients, commerçants et coursiers.',
@@ -218,8 +240,16 @@ export const PROJECTS = [
     imageAlt: { en: 'Spreeloop Place product logo', fr: 'Logo du produit Spreeloop Place' },
     links: [
       { type: 'caseStudy', url: 'https://spreeloop.com/work/spreeloop-apps/' },
-      { type: 'partnerPortal', url: 'https://partners.place.spreeloop.com/' },
-      { type: 'courierPortal', url: 'https://courier.spreeloop.com/' },
+      { type: 'databaseCode', url: 'https://github.com/spreeloop/core-dart/tree/master/database' },
+      { type: 'placeIos', url: 'https://apps.apple.com/us/app/spreeloop-place/id1588190543' },
+      { type: 'placeAndroid', url: 'https://play.google.com/store/apps/details?id=com.spreeloop.place.prod&hl=en' },
+      { type: 'placeWeb', url: 'https://place-customers-prod.web.app' },
+      { type: 'courierIos', url: 'https://apps.apple.com/us/app/spreeloop-courier/id1606215383' },
+      { type: 'courierAndroid', url: 'https://play.google.com/store/apps/details?id=com.spreeloop.courier.prod&hl=en' },
+      { type: 'courierWeb', url: 'https://place-courier-prod.web.app' },
+      { type: 'partnerIos', url: 'https://apps.apple.com/us/app/spreeloop-partners/id6462840268' },
+      { type: 'partnerAndroid', url: 'https://play.google.com/store/apps/details?id=com.spreeloop.placepartners.prod&hl=en' },
+      { type: 'partnerWeb', url: 'https://place-partners-prod.web.app' },
     ],
   },
   {
@@ -232,6 +262,14 @@ export const PROJECTS = [
       fr: 'Une plateforme de paiement gérée pour Orange Money, MTN Mobile Money et les cartes bancaires, avec tableau de bord marchand, gestion des transactions et retraits, et API REST avec environnement sandbox.',
     },
     role: { en: 'Software Developer · React, API Gateway, integrations', fr: 'Développeur logiciel · React, API Gateway, intégrations' },
+    challenge: {
+      en: 'Integrate mobile payment providers while supporting separate test and production environments.',
+      fr: 'Intégrer les fournisseurs de paiement mobile tout en séparant les environnements de test et de production.',
+    },
+    approach: {
+      en: 'I implemented fake and Firebase interfaces for testing and production, and worked on the Orange Money and MTN Mobile Money integration packages.',
+      fr: 'J’ai implémenté des interfaces fake et Firebase pour les tests et la production, et travaillé sur les packages d’intégration Orange Money et MTN Mobile Money.',
+    },
     outcome: {
       en: 'The merchant portal and developer integration flow are live in production.',
       fr: 'Le portail marchand et le parcours d’intégration développeur sont en production.',
@@ -241,7 +279,10 @@ export const PROJECTS = [
     imageAlt: { en: 'Spreeloop Pay merchant dashboard', fr: 'Tableau de bord marchand de Spreeloop Pay' },
     links: [
       { type: 'caseStudy', url: 'https://spreeloop.com/work/spreeloop-pay/' },
-      { type: 'liveProduct', url: 'https://portal.pay.spreeloop.com/sign-in?redirect=/' },
+      { type: 'liveProduct', url: 'https://portal--spreeloop-pay-prod.europe-west4.hosted.app/sign-in?redirect=/' },
+      { type: 'databaseCode', url: 'https://github.com/spreeloop/core-dart/tree/master/database' },
+      { type: 'orangeMoneyCode', url: 'https://github.com/spreeloop/core-ts/tree/master/orange_money' },
+      { type: 'mtnMomoCode', url: 'https://github.com/spreeloop/core-ts/tree/master/mtn_momo' },
     ],
   },
   {
@@ -287,7 +328,7 @@ export const PROJECTS = [
     imageAlt: { en: 'Yengafrica brand logo', fr: 'Logo de marque Yengafrica' },
     links: [
       { type: 'caseStudy', url: 'https://spreeloop.com/work/yenga-africa/' },
-      { type: 'liveProduct', url: 'https://yengafrica.com/' },
+      { type: 'liveProduct', url: 'https://yengafrica.com/fr/' },
     ],
   },
   {
@@ -307,6 +348,48 @@ export const PROJECTS = [
     stack: ['Python', 'FastAPI', 'Telegram', 'Gemini', 'Groq', 'Spreeloop API'],
     image: 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=1200&q=85',
     imageAlt: { en: 'Food prepared for an online order', fr: 'Repas préparé pour une commande en ligne' },
-    links: [{ type: 'github', url: 'https://github.com/nidovic/food-ordering' }],
+    links: [
+      { type: 'liveProduct', url: 'https://bot.place.spreeloop.com/chat' },
+      { type: 'github', url: 'https://github.com/nidovic/food-ordering' },
+    ],
+  },
+  {
+    id: 'transall',
+    name: 'TransAll',
+    period: '',
+    category: { en: 'Mobile app', fr: 'Application mobile' },
+    description: { en: 'Available on Google Play.', fr: 'Disponible sur Google Play.' },
+    role: { en: '', fr: '' },
+    outcome: { en: '', fr: '' },
+    stack: [],
+    image: '',
+    imageAlt: { en: 'TransAll', fr: 'TransAll' },
+    links: [{ type: 'android', url: 'https://play.google.com/store/apps/details?id=com.karibu.transtu.prod' }],
+  },
+  {
+    id: 'yetu',
+    name: 'Yetu',
+    period: '',
+    category: { en: 'Web app', fr: 'Application web' },
+    description: { en: 'Explore the web application.', fr: 'Découvrir l’application web.' },
+    role: { en: '', fr: '' },
+    outcome: { en: '', fr: '' },
+    stack: [],
+    image: '',
+    imageAlt: { en: 'Yetu', fr: 'Yetu' },
+    links: [{ type: 'liveProduct', url: 'https://keyan-delivery.vercel.app/' }],
+  },
+  {
+    id: 'vimex-coursier',
+    name: 'Vimex Coursier',
+    period: '',
+    category: { en: 'Mobile app', fr: 'Application mobile' },
+    description: { en: 'Available on Google Play.', fr: 'Disponible sur Google Play.' },
+    role: { en: '', fr: '' },
+    outcome: { en: '', fr: '' },
+    stack: [],
+    image: '',
+    imageAlt: { en: 'Vimex Coursier', fr: 'Vimex Coursier' },
+    links: [{ type: 'android', url: 'https://play.google.com/store/apps/details?id=com.vimex.coursier' }],
   },
 ]

@@ -3,7 +3,7 @@ import Qualification from '../models/qualification.model.js'
 
 const writableFields = [
 	'slug', 'title', 'titleFr', 'completionDate', 'startDate', 'endDate', 'description', 'descriptionFr',
-	'institution', 'location', 'locationFr',
+	'institution', 'location', 'locationFr', 'sortOrder',
 ]
 
 function pickQualificationFields(body) {
@@ -13,7 +13,10 @@ function pickQualificationFields(body) {
 }
 
 async function list(req, res) {
-	const qualifications = await Qualification.find().sort({ createdAt: -1 })
+	const qualifications = await Qualification.aggregate([
+		{ $set: { sortOrder: { $ifNull: ['$sortOrder', 1000] } } },
+		{ $sort: { sortOrder: 1, createdAt: -1, _id: -1 } },
+	])
 	return res.status(200).json(qualifications)
 }
 

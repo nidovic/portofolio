@@ -7,8 +7,7 @@ function ProtectedRoute({ children }) {
   const location = useLocation()
 
   if (!isAuthenticated) {
-    if (signedOut) return <Navigate to={ROUTES.signIn} replace />
-    return <Navigate to={ROUTES.unauthorized} replace state={{ from: location }} />
+    return <Navigate to={ROUTES.signIn} replace state={signedOut ? undefined : { from: location }} />
   }
   return children
 }

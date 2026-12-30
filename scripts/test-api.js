@@ -6,12 +6,16 @@ import config from '../config/config.js'
 import { connectDatabase } from '../server/db/connect.js'
 import app from '../server/express.js'
 import Contact from '../server/models/contact.model.js'
+import Experience from '../server/models/experience.model.js'
 import Project from '../server/models/project.model.js'
+import Profile from '../server/models/profile.model.js'
 import Qualification from '../server/models/qualification.model.js'
+import Skill from '../server/models/skill.model.js'
 import User from '../server/models/user.model.js'
 
-const createdIds = { contacts: [], projects: [], qualifications: [], users: [] }
+const createdIds = { contacts: [], projects: [], qualifications: [], experiences: [], skills: [], users: [] }
 let server
+let originalProfile
 
 async function request(method, path, { body, token } = {}) {
   const response = await fetch(`${server.baseUrl}${path}`, {
@@ -57,6 +61,33 @@ async function testCollection(resource, body, adminToken, fieldToUpdate, regular
   const item = await expectStatus('GET', `/api/${resource}/${created._id}`, 200, { token: adminToken })
   assert.equal(item._id, created._id)
   if (resource === 'projects' || resource === 'qualifications') {
+    if (resource === 'projects') {
+      assert.equal(item.challenge, body.challenge)
+      const changed = await expectStatus('PUT', `/api/projects/${created._id}`, 200, {
+        body: { approach: 'Updated approach', challengeFr: 'Défi modifié' }, token: adminToken,
+      })
+      assert.equal(changed.approach, 'Updated approach')
+      assert.equal(changed.challengeFr, 'Défi modifié')
+    }
+    const later = await expectStatus('POST', `/api/${resource}`, 201, {
+      body: { ...body, slug: `${body.slug}-order`, sortOrder: 1010 },
+      token: adminToken,
+    })
+    createdIds[resource].push(later._id)
+    const ordered = await expectStatus('GET', `/api/${resource}`, 200)
+    assert.ok(ordered.findIndex((record) => record._id === created._id) < ordered.findIndex((record) => record._id === later._id))
+    await expectStatus('PUT', `/api/${resource}/${created._id}`, 400, { body: { sortOrder: -1 }, token: adminToken })
+    await expectStatus('PUT', `/api/${resource}/${created._id}`, 400, { body: { sortOrder: 1.5 }, token: adminToken })
+    await expectStatus('PUT', `/api/${resource}/${created._id}`, 200, { body: { sortOrder: 1011 }, token: adminToken })
+    const reordered = await expectStatus('GET', `/api/${resource}`, 200)
+    assert.ok(reordered.findIndex((record) => record._id === later._id) < reordered.findIndex((record) => record._id === created._id))
+    const model = resource === 'projects' ? Project : Qualification
+    await model.collection.updateOne({ _id: new mongoose.Types.ObjectId(created._id) }, { $unset: { sortOrder: '' } })
+    const legacy = await expectStatus('GET', `/api/${resource}`, 200)
+    assert.equal(legacy.find((record) => record._id === created._id).sortOrder, 1000)
+    assert.ok(legacy.findIndex((record) => record._id === created._id) < legacy.findIndex((record) => record._id === later._id))
+    await expectStatus('DELETE', `/api/${resource}/${later._id}`, 204, { token: adminToken })
+    createdIds[resource] = createdIds[resource].filter((id) => id !== later._id)
     assert.equal(item.startDate, body.startDate)
     assert.equal(item.endDate, body.endDate)
     await expectStatus('PUT', `/api/${resource}/${created._id}`, 400, {
@@ -79,6 +110,94 @@ async function testCollection(resource, body, adminToken, fieldToUpdate, regular
   await expectStatus('DELETE', `/api/${resource}/${created._id}`, 204, { token: adminToken })
   createdIds[resource] = createdIds[resource].filter((id) => id !== created._id)
   await expectStatus('GET', `/api/${resource}/${created._id}`, 404, { token: adminToken })
+}
+
+async function testPortfolioProfile(adminToken, regularToken) {
+  originalProfile = await Profile.findOne({ key: 'main' }).lean()
+  const initialProfile = {
+    firstName: 'API',
+    lastName: 'Test Profile',
+    shortName: 'API Tester',
+    initials: 'AT',
+    title: { en: 'Test Developer', fr: 'Développeur de test' },
+    location: { en: 'Test City', fr: 'Ville de test' },
+    phone: '+16135550101',
+    email: 'api-profile@example.test',
+    githubUrl: 'https://github.com/example',
+    avatarUrl: 'https://example.test/avatar.png',
+    resumePath: '/resume.pdf',
+    yearsExperience: '5+',
+    applicationCount: '9',
+    summary: { en: 'A temporary test profile summary.', fr: 'Un résumé temporaire de profil de test.' },
+    about: { en: 'Temporary API test profile.', fr: 'Profil de test API temporaire.' },
+    languages: { en: ['English'], fr: ['Anglais'] },
+  }
+  const created = await expectStatus('PUT', '/api/profile', 200, { body: initialProfile, token: adminToken })
+  assert.equal(created.firstName, initialProfile.firstName)
+  assert.equal(created.fullName, 'API Test Profile')
+  assert.equal(created.phoneHref, 'tel:+16135550101')
+  const publicProfile = await expectStatus('GET', '/api/profile', 200)
+  assert.equal(publicProfile.email, initialProfile.email, 'profile reads should be public')
+  await expectStatus('PUT', '/api/profile', 403, {
+    body: { ...initialProfile, firstName: 'Unauthorized' },
+    token: regularToken,
+  })
+  const updated = await expectStatus('PUT', '/api/profile', 200, {
+    body: { ...initialProfile, firstName: 'Updated API' },
+    token: adminToken,
+  })
+  assert.equal(updated.fullName, 'Updated API Test Profile')
+}
+
+async function testSkills(adminToken, regularToken) {
+  const slug = `api-test-skill-${Date.now()}`
+  const body = {
+    slug,
+    category: 'api-tests',
+    categoryLabel: 'API Tests',
+    categoryLabelFr: 'Tests API',
+    name: 'Temporary skill',
+    sortOrder: 1,
+  }
+  await expectStatus('POST', '/api/skills', 401, { body })
+  await expectStatus('POST', '/api/skills', 403, { body, token: regularToken })
+  const created = await expectStatus('POST', '/api/skills', 201, { body, token: adminToken })
+  createdIds.skills.push(created._id)
+  assert.equal(created.slug, slug)
+  const publicList = await expectStatus('GET', '/api/skills', 200)
+  assert.ok(publicList.some((skill) => skill._id === created._id), 'public skill list should include created skills')
+  await expectStatus('PUT', `/api/skills/${created._id}`, 403, {
+    body: { ...body, name: 'Unauthorized change' },
+    token: regularToken,
+  })
+  const updated = await expectStatus('PUT', `/api/skills/${created._id}`, 200, {
+    body: { ...body, name: 'Updated temporary skill' },
+    token: adminToken,
+  })
+  assert.equal(updated.name, 'Updated temporary skill')
+  await expectStatus('DELETE', `/api/skills/${created._id}`, 403, { token: regularToken })
+  await expectStatus('DELETE', `/api/skills/${created._id}`, 204, { token: adminToken })
+  createdIds.skills = createdIds.skills.filter((id) => id !== created._id)
+}
+
+async function testExperiences(adminToken, regularToken) {
+  const body = {
+    slug: `api-test-experience-${Date.now()}`, title: 'Developer', employer: 'Test company',
+    description: 'Temporary experience', highlights: ['First achievement'], sortOrder: 3,
+  }
+  await expectStatus('POST', '/api/experiences', 401, { body })
+  await expectStatus('POST', '/api/experiences', 403, { body, token: regularToken })
+  const created = await expectStatus('POST', '/api/experiences', 201, { body, token: adminToken })
+  createdIds.experiences.push(created._id)
+  assert.ok((await expectStatus('GET', '/api/experiences', 200)).some((record) => record._id === created._id))
+  await expectStatus('PUT', `/api/experiences/${created._id}`, 400, { body: { sortOrder: -1 }, token: adminToken })
+  const updated = await expectStatus('PUT', `/api/experiences/${created._id}`, 200, {
+    body: { highlights: ['Updated achievement'] }, token: adminToken,
+  })
+  assert.deepEqual(updated.highlights, ['Updated achievement'])
+  await expectStatus('DELETE', `/api/experiences/${created._id}`, 403, { token: regularToken })
+  await expectStatus('DELETE', `/api/experiences/${created._id}`, 204, { token: adminToken })
+  createdIds.experiences = createdIds.experiences.filter((id) => id !== created._id)
 }
 
 async function runApiTests() {
@@ -123,6 +242,7 @@ async function runApiTests() {
   await expectStatus('GET', '/api/health', 200)
   await expectStatus('GET', '/api/projects', 200)
   await expectStatus('GET', '/api/qualifications', 200)
+  await expectStatus('GET', '/api/skills', 200)
 
   const regularUserCredentials = {
     name: 'Temporary API Test User',
@@ -144,6 +264,9 @@ async function runApiTests() {
   await expectStatus('GET', '/api/contacts', 200, { token: regularToken })
   await expectStatus('GET', '/api/projects', 200, { token: regularToken })
   await expectStatus('GET', '/api/qualifications', 200, { token: regularToken })
+  await testPortfolioProfile(adminToken, regularToken)
+  await testSkills(adminToken, regularToken)
+  await testExperiences(adminToken, regularToken)
 
   await expectStatus('GET', '/api/contacts', 401)
   await expectStatus('GET', '/api/users', 403, { token: regularToken })
@@ -166,6 +289,8 @@ async function runApiTests() {
     endDate: '2026-10-15',
     description: 'Temporary project record for CRUD verification.',
     descriptionFr: 'Projet temporaire de test CRUD.',
+    challenge: 'Temporary challenge',
+    approach: 'Temporary approach',
     stack: ['Node.js'],
   }, adminToken, 'title', regularToken)
 
@@ -236,6 +361,10 @@ try {
   if (createdIds.contacts.length) await Contact.deleteMany({ _id: { $in: createdIds.contacts } })
   if (createdIds.projects.length) await Project.deleteMany({ _id: { $in: createdIds.projects } })
   if (createdIds.qualifications.length) await Qualification.deleteMany({ _id: { $in: createdIds.qualifications } })
+  if (createdIds.experiences.length) await Experience.deleteMany({ _id: { $in: createdIds.experiences } })
+  if (createdIds.skills.length) await Skill.deleteMany({ _id: { $in: createdIds.skills } })
+  if (originalProfile) await Profile.replaceOne({ key: 'main' }, originalProfile)
+  else if (mongoose.connection.readyState === 1) await Profile.deleteOne({ key: 'main' })
   if (createdIds.users.length) await User.deleteMany({ _id: { $in: createdIds.users } })
   if (server?.listener) await new Promise((resolve, reject) => server.listener.close((error) => error ? reject(error) : resolve()))
   await mongoose.disconnect()

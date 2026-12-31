@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { PROFILE } from '../src/constants/profile.js'
 
 const admin = { _id: 'admin-test', name: 'Test Administrator', email: 'admin@example.test', role: 'admin' }
 const project = {
@@ -21,7 +22,7 @@ const qualification = {
 }
 
 const pages = [
-  { name: 'home', path: '/', heading: /From app to cloud/ },
+  { name: 'home', path: '/', heading: /From interface to API/ },
   { name: 'about', path: '/about', heading: /Lodovic Rothney Feutse Nziko/ },
   { name: 'projects', path: '/projects', heading: /Small details. Meaningful outcomes/ },
   { name: 'education', path: '/education', heading: /From computer science to production systems/ },
@@ -51,6 +52,9 @@ for (const viewport of [
         const path = new URL(route.request().url()).pathname
         const responses = {
           '/api/auth/me': admin,
+          '/api/profile': PROFILE,
+          '/api/skills': [],
+          '/api/experiences': [],
           '/api/projects': [project],
           '/api/qualifications': [qualification],
           '/api/contacts': [],
@@ -64,7 +68,7 @@ for (const viewport of [
 
       await page.goto(screen.path)
       await expect(page.getByRole('heading', { level: 1, name: screen.heading })).toBeVisible()
-      if (screen.name === 'projects') await expect(page.getByRole('heading', { name: 'Portfolio project' })).toBeVisible()
+      if (screen.name === 'home' || screen.name === 'projects') await expect(page.getByRole('heading', { name: 'Portfolio project' })).toBeVisible()
       if (screen.name === 'education') await expect(page.getByRole('heading', { name: 'Computer science', exact: true })).toBeVisible()
       if (screen.name === 'dashboard') await expect(page.getByRole('heading', { name: 'Contact submissions' })).toBeVisible()
       if (screen.name === 'contact') await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible()

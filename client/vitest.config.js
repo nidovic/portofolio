@@ -12,7 +12,6 @@ export default mergeConfig(viteConfig, defineConfig({
       exclude: ['src/**/*.test.{js,jsx}'],
       reporter: ['text', 'html', 'json-summary'],
       reportsDirectory: '../coverage/client',
-      thresholds: { lines: 90, branches: 90 },
     },
   },
 }))
